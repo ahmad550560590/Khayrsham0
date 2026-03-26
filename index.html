@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>منظومة خير الشام - ERP المدمجة</title>
+    
+    <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+
+    <style>
+        /* الألوان مستوحاة من الشعار الجديد (الأحمر والذهبي) */
+        :root { --primary: #d32f2f; --accent: #d4af37; --danger: #c0392b; --bg: #f4f6f9; --text: #333; }
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Arial, sans-serif; }
+        body { margin: 0; background: var(--bg); display: flex; height: 100vh; overflow: hidden; color: var(--text); }
+        
+        /* القائمة الجانبية */
+        .sidebar { width: 250px; background: #2c3e50; color: white; display: flex; flex-direction: column; transition: 0.3s; z-index: 100; box-shadow: -2px 0 10px rgba(0,0,0,0.1); }
+        .sidebar-header { padding: 20px; text-align: center; border-bottom: 2px solid var(--accent); }
+        .sidebar-header h3 { margin: 10px 0 5px 0; font-size: 22px; color: var(--accent); }
+        .nav-btn { background: none; border: none; color: white; padding: 15px 20px; text-align: right; width: 100%; cursor: pointer; font-size: 16px; transition: 0.2s; display: flex; align-items: center; gap: 10px; }
+        .nav-btn:hover, .nav-btn.active { background: rgba(255,255,255,0.1); border-right: 4px solid var(--accent); color: var(--accent); }
+
+        /* منطقة العمل الرئيسية */
+        .main-content { flex: 1; padding: 20px; overflow-y: auto; }
+        .view-section { display: none; animation: fadeIn 0.3s ease; background: white; padding: 25px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); min-height: 90%; }
+        .view-section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* العناصر المشتركة */
+        h2 { color: var(--primary); border-bottom: 2px solid var(--accent); padding-bottom: 10px; margin-top: 0; }
+        .btn { padding: 10px 15px; border: none; border-radius: 5px; cursor: pointer; color: white; font-weight: bold; gap: 8px; font-size: 14px; transition: 0.2s; }
+        .btn:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-green { background: #27ae60; } .btn-blue { background: #2980b9; } .btn-red { background: var(--danger); } .btn-gold { background: var(--accent); color: #fff; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; }
+        th, td { padding: 12px 10px; border: 1px solid #eee; text-align: center; }
+        th { background: var(--primary); color: white; font-weight: 500; }
+        tr:nth-child(even) { background-color: #fcfcfc; }
+        .form-group { margin-bottom: 15px; }
+        .form-group label { display: block; margin-bottom: 5px; font-weight: bold; color: #555; }
+        .form-control { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 5px; outline: none; transition: 0.2s; }
+        .form-control:focus { border-color: var(--accent); box-shadow: 0 0 5px rgba(212, 175, 55, 0.5); }
+        .input-mini { width: 80px; text-align: center; margin: auto; }
+
+        /* تخطيطات محددة */
+        .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        #scanner-box { width: 100%; max-width: 400px; margin: 15px auto; border: 3px solid var(--accent); border-radius: 10px; display: none; overflow: hidden; }
+        .labels-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 15px; }
+        .label-card { border: 2px dashed #bbb; padding: 15px 10px; text-align: center; border-radius: 8px; background: #fff; }
+
+        /* تصميم الفاتورة الخيالي (POS) */
+        .invoice-container { max-width: 850px; margin: 0 auto; background: #fff; padding: 30px; border: 1px solid #ddd; border-radius: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        .invoice-header-fancy { display: flex; justify-content: space-between; align-items: center; border-bottom: 3px solid var(--accent); padding-bottom: 20px; margin-bottom: 20px; }
+        .invoice-logo-container { width: 220px; }
+        .invoice-logo-container img { width: 100%; height: auto; }
+        .invoice-details-header { text-align: left; }
+        .invoice-details-header h1 { color: var(--primary); margin: 0 0 5px 0; font-size: 28px; }
+        .invoice-details-header p { margin: 3px 0; color: #444; font-size: 15px; font-weight: bold; }
+        .invoice-details-header i { color: var(--accent); width: 20px; text-align: center; margin-left: 5px; }
+        
+        .invoice-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; background: #fafafa; padding: 15px; border-radius: 8px; border: 1px solid #eee; margin-bottom: 20px; }
+        .customer-name-input { border: none; background: transparent; border-bottom: 2px dashed #ccc; padding: 5px; font-size: 16px; width: 70%; font-weight: bold; outline: none; transition: 0.3s; }
+        .customer-name-input:focus { border-bottom-color: var(--accent); }
+
+        .invoice-totals { text-align: left; margin-top: 25px; font-size: 24px; font-weight: bold; background: var(--primary); color: white; padding: 15px 25px; border-radius: 8px; display: flex; justify-content: space-between; align-items: center; border: 2px solid var(--accent); }
+        .invoice-footer-msg { text-align: center; margin-top: 40px; font-size: 18px; font-weight: bold; color: var(--primary); border-top: 2px solid #eee; padding-top: 20px; }
+
+        /* أوامر الطباعة الذكية */
+        @media print {
+            @page { margin: 10mm; }
+            .sidebar, .no-print, .btn { display: none !important; }
+            body, .main-content { overflow: visible; height: auto; background: white; padding: 0; margin: 0; }
+            .view-section { box-shadow: none; padding: 0; border: none; }
+            
+            /* الفاتورة */
+            body.print-pos .view-section:not(#view-pos) { display: none !important; }
+            body.print-pos #view-pos { display: block !important; }
+            .invoice-container { box-shadow: none; border: none; padding: 0; }
+            .customer-name-input { border-bottom: none !important; }
+            
+            /* إظهار الحقول كطبيعية عند الطباعة */
+            .print-only { display: block !important; }
+            td .print-only { display: inline-block !important; font-weight: bold; }
+            .form-control.no-print { display: none !important; }
+            
+            /* WMS والملصقات */
+            body.print-wms .view-section:not(#view-wms) { display: none !important; }
+            body.print-labels .view-section:not(#view-labels) { display: none !important; }
+            body.print-labels .labels-grid { display: flex !important; flex-wrap: wrap !important; justify-content: center; gap: 10px; }
+            body.print-labels .label-card { width: 30%; page-break-inside: avoid; margin-bottom: 15px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="sidebar no-print">
+        <div class="sidebar-header">
+            <h3>🌾 مؤسسة خير الشام</h3>
+            <small style="color: #ccc;">نظام الإدارة الشامل</small>
+        </div>
+        <button class="nav-btn active" onclick="switchTab('wms')"><i class="fas fa-boxes"></i> تجهيز الطلبيات (WMS)</button>
+        <button class="nav-btn" onclick="switchTab('pos')"><i class="fas fa-file-invoice-dollar"></i> نقطة البيع (POS)</button>
+        <button class="nav-btn" onclick="switchTab('inventory')"><i class="fas fa-plus-circle"></i> إدارة الأصناف</button>
+        <button class="nav-btn" onclick="switchTab('labels')"><i class="fas fa-barcode"></i> طباعة الباركودات</button>
+    </div>
+
+    <div class="main-content">
+
+        <div id="view-wms" class="view-section active">
+            <h2><i class="fas fa-boxes"></i> بيان تجهيز مستودع</h2>
+            <div class="no-print" style="margin-bottom:15px; display: flex; gap: 10px;">
+                <button class="btn btn-green" onclick="startScanner()"><i class="fas fa-camera"></i> مسح باركود</button>
+                <button class="btn btn-red" onclick="stopScanner()"><i class="fas fa-times"></i> إغلاق الكاميرا</button>
+                <button class="btn btn-blue" onclick="printWMS()"><i class="fas fa-print"></i> طباعة البيان</button>
+            </div>
+            <div id="scanner-box" class="no-print"><div id="reader"></div></div>
+            
+            <table>
+                <thead>
+                    <tr><th>الرمز</th><th>اسم الصنف</th><th>الكمية المطلوبة</th><th>الحالة</th></tr>
+                </thead>
+                <tbody id="wms-table"></tbody>
+            </table>
+        </div>
+
+        <div id="view-pos" class="view-section">
+            <div class="invoice-container">
+                
+                <div class="invoice-header-fancy">
+                    <div class="invoice-logo-container">
+                        <img src="file.svg" alt="شعار خير الشام" id="company-logo" onerror="this.src='https://via.placeholder.com/220x100/d32f2f/ffffff?text=KHAIR+AL+CHAM'">
+                    </div>
+                    <div class="invoice-details-header">
+                        <h1>خير الشام</h1>
+                        <p style="color: var(--accent); font-size: 18px;">KHAIR AL CHAM</p>
+                        <p><i class="fas fa-map-marker-alt"></i> Wöhlerweg, 64293 Darmstadt</p>
+                        <p><i class="fas fa-phone-alt"></i> 015787464180</p>
+                    </div>
+                </div>
+
+                <div class="invoice-meta-grid">
+                    <div>
+                        <div style="margin-bottom: 10px;">
+                            <span style="font-weight: bold; color: #555;"><i class="fas fa-user"></i> السيد/ة:</span>
+                            <input type="text" id="customer-name" class="customer-name-input" placeholder="اسم الزبون...">
+                        </div>
+                        <div>
+                            <span style="font-weight: bold; color: #555;"><i class="fas fa-calendar-alt"></i> التاريخ:</span> <span id="invoice-date"></span>
+                        </div>
+                    </div>
+                    <div style="text-align: left;">
+                        <span style="font-weight: bold; color: #555;">رقم الفاتورة:</span> <br>
+                        <span style="font-size: 24px; color: var(--danger); font-weight: bold;">#INV-<span id="invoice-num"></span></span>
+                    </div>
+                </div>
+
+                <div class="no-print" style="background:#f9f9f9; padding:20px; border-radius:8px; margin-bottom:20px; border: 1px solid #e1e1e1;">
+                    <div class="form-group" style="margin: 0;">
+                        <label><i class="fas fa-barcode"></i> إدخال الأصناف للفاتورة:</label>
+                        <input type="text" id="pos-search" class="form-control" style="font-size: 16px; padding: 12px; border: 2px solid var(--accent);" placeholder="قم بمسح الباركود أو اكتب اسم/رمز الصنف واضغط Enter..." onchange="addToInvoice(this.value)">
+                    </div>
+                </div>
+
+                <table>
+                    <thead>
+                        <tr>
+                            <th>الرمز</th>
+                            <th>الصنف</th>
+                            <th>الكمية</th>
+                            <th>سعر الوحدة (€)</th>
+                            <th>الإجمالي (€)</th>
+                            <th class="no-print">إجراء</th>
+                        </tr>
+                    </thead>
+                    <tbody id="invoice-table"></tbody>
+                </table>
+
+                <div class="invoice-totals">
+                    <span>المجموع الإجمالي:</span>
+                    <span><span id="invoice-total-amount" style="color: var(--accent);">0.00</span> €</span>
+                </div>
+
+                <div class="invoice-footer-msg print-only" style="display:none;">
+                    🌾 شكراً لتسوقكم من مؤسسة خير الشام .. نسعد بخدمتكم دائماً 🌾
+                </div>
+
+                <div class="no-print" style="margin-top:25px; display: flex; gap: 10px; justify-content: flex-end;">
+                    <button class="btn btn-red" onclick="clearInvoice()"><i class="fas fa-trash"></i> تفريغ الفاتورة</button>
+                    <button class="btn btn-gold" style="font-size: 16px; padding: 10px 25px;" onclick="printPOS()"><i class="fas fa-print"></i> طباعة الفاتورة وإصدارها</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-inventory" class="view-section no-print">
+            <h2><i class="fas fa-plus-circle"></i> إضافة صنف جديد لقاعدة بيانات (خير الشام)</h2>
+            <div class="grid-2" style="background: #f9f9f9; padding: 20px; border-radius: 8px; border: 1px solid #ddd;">
+                <div class="form-group">
+                    <label>الرمز (الباركود):</label>
+                    <input type="text" id="new-id" class="form-control" placeholder="مثال: 9999">
+                </div>
+                <div class="form-group">
+                    <label>اسم الصنف:</label>
+                    <input type="text" id="new-name" class="form-control" placeholder="مثال: بطيخ أحمر">
+                </div>
+                <div class="form-group" style="grid-column: span 2;">
+                    <label>سعر البيع الافتراضي:</label>
+                    <input type="number" id="new-price" class="form-control" placeholder="10.00" style="width: 50%;">
+                </div>
+            </div>
+            <button class="btn btn-gold" style="margin-top: 15px;" onclick="addNewItem()"><i class="fas fa-save"></i> حفظ الصنف وإنشاء الباركود</button>
+            
+            <h3 style="margin-top:40px; border-top:2px solid #eee; padding-top:15px; color: var(--primary);">المخزون الحالي</h3>
+            <table>
+                <thead><tr><th>الرمز</th><th>الصنف</th><th>السعر الافتراضي</th></tr></thead>
+                <tbody id="inventory-table"></tbody>
+            </table>
+        </div>
+
+        <div id="view-labels" class="view-section">
+            <h2 class="no-print"><i class="fas fa-barcode"></i> ملصقات الرفوف والمنتجات</h2>
+            <p class="no-print" style="color: #666;">سيتم طباعة جميع الباركودات للأصناف المسجلة في قاعدة البيانات.</p>
+            <button class="btn btn-gold no-print" style="margin-bottom:20px; font-size: 16px;" onclick="printLabels()"><i class="fas fa-print"></i> بدء الطباعة الكاملة</button>
+            <div id="labels-container" class="labels-grid"></div>
+        </div>
+
+    </div>
+
+<script>
+    const defaultItems = [
+        {id:"1017", name:"تفاح اصفر ٨,٥ كغ", price: 25}, {id:"1038", name:"عنب علب احمر ٤.٥ كغ", price: 30},
+        {id:"1083", name:"رمان سوري 5 كغ", price: 20}, {id:"1086", name:"تفاح احمر كغ", price: 15},
+        {id:"1104", name:"منغا خضراء امريكي", price: 40}, {id:"1109", name:"اجاص سوري ٤.٥ كغ", price: 22},
+        {id:"1110", name:"سفرجل سوري 3 كغ", price: 18}, {id:"1111", name:"كيوي ٦,٥ كغ", price: 35},
+        {id:"1112", name:"افو كادو ١٠,٥ كغ", price: 45}, {id:"2008", name:"خيار مطاعم", price: 10},
+        {id:"2009", name:"باذنجان محاشي 5 كغ", price: 12}, {id:"2023", name:"كوسا ١٢.٥ كغ", price: 25},
+        {id:"2025", name:"خيار 5 كغ", price: 15}, {id:"2034", name:"فليفلة مدعبلة ٤.٥ كغ", price: 20},
+        {id:"2046", name:"فليفلة حلوة 3 كغ", price: 18}, {id:"2055", name:"فليفلة حدة ٥,٢ كغ", price: 22},
+        {id:"2062", name:"كوسا سوري كغ5", price: 20}, {id:"2070", name:"خيار سوري 5 كغ", price: 14},
+        {id:"2102", name:"خيار مطاعم ٤.٥ كغ", price: 12}, {id:"2113", name:"بندورة سورية 6 كغ", price: 16},
+        {id:"3023", name:"بطاطا كغ5", price: 15}, {id:"3031", name:"بصل 5 كغ", price: 12},
+        {id:"3032", name:"شوندر احمر سوري 5 كغ", price: 18}, {id:"3035", name:"بصل احمر كغ١٠", price: 25},
+        {id:"3036", name:"ثوم جرابات صيني", price: 30}, {id:"4011", name:"ليمون كغ ١١,٥", price: 28},
+        {id:"4025", name:"برتقال ٩,٥ كغ", price: 22}, {id:"4026", name:"برتقال صغير ١٤ كغ", price: 20},
+        {id:"4027", name:"مندرين ۱۳ كغ", price: 24}, {id:"5002", name:"سبانخ", price: 5},
+        {id:"5003", name:"بقدونس", price: 2}, {id:"6003", name:"تمر مجهول 5 كغ", price: 80},
+        {id:"9007", name:"بسكوت فريندي", price: 10}, {id:"2081", name:"زهرة سورية", price: 12},
+        {id:"2082", name:"ملفوف سوري", price: 10}, {id:"2083", name:"فاصولياء خضراء", price: 20},
+        {id:"3040", name:"جزر سوري 5 كغ", price: 15}, {id:"3041", name:"فجل سوري", price: 5},
+        {id:"1115", name:"موز", price: 25}, {id:"1118", name:"اناناس", price: 30},
+        {id:"2020", name:"فطر علب", price: 15}, {id:"2100", name:"ذرة", price: 12},
+        {id:"5010", name:"نعنع", price: 3}, {id:"5011", name:"كزبرة", price: 3},
+        {id:"5012", name:"شبت", price: 3}, {id:"5013", name:"سلق", price: 4},
+        {id:"5014", name:"جرجير", price: 3}, {id:"5015", name:"زعتر", price: 5},
+        {id:"5016", name:"روكا", price: 6}, {id:"5017", name:"بقلة", price: 3},
+        {id:"3050", name:"زنجبيل", price: 40}, {id:"3055", name:"كركم", price: 35},
+        {id:"1120", name:"دراق", price: 30}, {id:"1121", name:"مشمش", price: 28},
+        {id:"1122", name:"كرز", price: 45}, {id:"1123", name:"بطيخ", price: 20},
+        {id:"1124", name:"شمام", price: 18}, {id:"2090", name:"بامية", price: 35},
+        {id:"2091", name:"فول اخضر", price: 15}, {id:"2092", name:"بازيلاء", price: 20},
+        {id:"9000", name:"اكياس ورق", price: 50}, {id:"9001", name:"اكياس بلاستيك", price: 40}
+    ];
+
+    let inventoryDB = JSON.parse(localStorage.getItem('khair_alsham_db')) || defaultItems;
+    let wmsScanned = {}; 
+    let posInvoice = []; 
+    let html5QrCode;
+
+    function init() {
+        document.getElementById('invoice-date').innerText = new Date().toLocaleDateString('de-DE'); // تاريخ بالتنسيق الألماني/الأوروبي
+        document.getElementById('invoice-num').innerText = Math.floor(Math.random() * 100000);
+        refreshAllViews();
+    }
+
+    function refreshAllViews() {
+        renderWMS();
+        renderInventoryTable();
+        generateLabels();
+    }
+
+    function switchTab(tabId) {
+        document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+        document.getElementById('view-' + tabId).classList.add('active');
+        event.currentTarget.classList.add('active');
+        stopScanner();
+    }
+
+    // --- WMS ---
+    function renderWMS() {
+        const tbody = document.getElementById('wms-table');
+        tbody.innerHTML = inventoryDB.map(item => {
+            const qty = wmsScanned[item.id] || 0;
+            return `
+                <tr style="background: ${qty > 0 ? '#fcf0c2' : 'inherit'}">
+                    <td>${item.id}</td>
+                    <td>${item.name}</td>
+                    <td><input type="number" class="form-control input-mini no-print" value="${qty}" onchange="updateWMSQty('${item.id}', this.value)"> <span style="display:none" class="print-only">${qty}</span></td>
+                    <td style="font-weight:bold; color: ${qty > 0 ? 'var(--accent)' : '#999'}">${qty > 0 ? '✅ جاهز' : '⏳ معلق'}</td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function updateWMSQty(id, val) { wmsScanned[id] = val; renderWMS(); }
+
+    function startScanner() {
+        document.getElementById('scanner-box').style.display = 'block';
+        html5QrCode = new Html5Qrcode("reader");
+        html5QrCode.start({ facingMode: "environment" }, { fps: 10, qrbox: 250 }, (text) => {
+            const id = text.trim();
+            if(inventoryDB.find(i => i.id === id)) {
+                wmsScanned[id] = (wmsScanned[id] || 0) + 1;
+                beep(); renderWMS();
+            }
+        }).catch(() => alert("الرجاء السماح للمتصفح باستخدام الكاميرا"));
+    }
+    function stopScanner() { if(html5QrCode) html5QrCode.stop().then(() => document.getElementById('scanner-box').style.display = 'none'); }
+
+    // --- Inventory ---
+    function addNewItem() {
+        const id = document.getElementById('new-id').value.trim();
+        const name = document.getElementById('new-name').value.trim();
+        const price = parseFloat(document.getElementById('new-price').value) || 0;
+
+        if(!id || !name) return alert("يرجى إدخال رمز الباركود واسم الصنف");
+        if(inventoryDB.find(i => i.id === id)) return alert("هذا الرمز موجود مسبقاً!");
+
+        inventoryDB.push({ id, name, price });
+        localStorage.setItem('khair_alsham_db', JSON.stringify(inventoryDB)); 
+        
+        document.getElementById('new-id').value = '';
+        document.getElementById('new-name').value = '';
+        document.getElementById('new-price').value = '';
+        
+        alert("تم الحفظ بنجاح!");
+        refreshAllViews();
+    }
+    function renderInventoryTable() {
+        document.getElementById('inventory-table').innerHTML = inventoryDB.map(i => `
+            <tr><td>${i.id}</td><td>${i.name}</td><td>${i.price} €</td></tr>
+        `).join('');
+    }
+
+    // --- POS (المبيعات والتعديل) ---
+    function addToInvoice(searchTerm) {
+        searchTerm = searchTerm.trim();
+        if(!searchTerm) return;
+        
+        const item = inventoryDB.find(i => i.id === searchTerm || i.name.includes(searchTerm));
+        if(item) {
+            const existing = posInvoice.find(i => i.id === item.id);
+            if(existing) existing.qty += 1;
+            // نأخذ نسخة من الصنف لنتمكن من تعديل سعره في الفاتورة الحالية فقط دون التأثير على المخزون
+            else posInvoice.push({ ...item, qty: 1, currentPrice: item.price }); 
+            
+            document.getElementById('pos-search').value = ''; 
+            beep();
+            renderInvoice();
+            document.getElementById('pos-search').focus(); 
+        } else {
+            alert("الصنف غير موجود!");
+        }
+    }
+
+    function updateInvoiceQty(id, qty) {
+        const item = posInvoice.find(i => i.id === id);
+        if(item) { item.qty = parseFloat(qty) || 1; renderInvoice(); }
+    }
+
+    function updateInvoicePrice(id, newPrice) {
+        const item = posInvoice.find(i => i.id === id);
+        if(item) { item.currentPrice = parseFloat(newPrice) || 0; renderInvoice(); }
+    }
+
+    function removeFromInvoice(id) {
+        posInvoice = posInvoice.filter(i => i.id !== id);
+        renderInvoice();
+    }
+
+    function renderInvoice() {
+        const tbody = document.getElementById('invoice-table');
+        let total = 0;
+        tbody.innerHTML = posInvoice.map(item => {
+            const subtotal = item.qty * item.currentPrice;
+            total += subtotal;
+            return `
+                <tr>
+                    <td>${item.id}</td>
+                    <td style="font-weight: bold;">${item.name}</td>
+                    
+                    <td>
+                        <input type="number" step="0.5" class="form-control input-mini no-print" value="${item.qty}" onchange="updateInvoiceQty('${item.id}', this.value)"> 
+                        <span style="display:none" class="print-only">${item.qty}</span>
+                    </td>
+                    
+                    <td>
+                        <input type="number" step="0.1" class="form-control input-mini no-print" value="${item.currentPrice}" onchange="updateInvoicePrice('${item.id}', this.value)"> 
+                        <span style="display:none" class="print-only">${item.currentPrice.toFixed(2)}</span>
+                    </td>
+                    
+                    <td style="font-weight:bold; color: var(--danger); font-size: 16px;">${subtotal.toFixed(2)}</td>
+                    <td class="no-print"><button class="btn btn-red" style="padding: 5px 10px;" onclick="removeFromInvoice('${item.id}')"><i class="fas fa-trash"></i></button></td>
+                </tr>
+            `;
+        }).join('');
+        document.getElementById('invoice-total-amount').innerText = total.toFixed(2);
+    }
+
+    function clearInvoice() {
+        if(confirm('هل أنت متأكد من تفريغ الفاتورة بالكامل؟')) {
+            posInvoice = [];
+            document.getElementById('invoice-num').innerText = Math.floor(Math.random() * 100000);
+            document.getElementById('customer-name').value = '';
+            renderInvoice();
+        }
+    }
+
+    // --- طباعة والباركودات ---
+    function generateLabels() {
+        const container = document.getElementById('labels-container');
+        container.innerHTML = inventoryDB.map(i => `
+            <div class="label-card">
+                <div style="font-size:14px; font-weight:bold; color:var(--primary); margin-bottom: 5px;">خير الشام</div>
+                <div style="font-size:13px; font-weight:bold; height:35px; overflow:hidden">${i.name}</div>
+                <svg id="barcode-${i.id}"></svg>
+                <div style="font-size:16px; font-weight:bold; color:var(--accent); margin-top:5px;">${i.price} €</div>
+            </div>
+        `).join('');
+        inventoryDB.forEach(i => JsBarcode(`#barcode-${i.id}`, i.id, { format: "CODE128", width: 1.8, height: 50, displayValue: true, fontSize: 16, margin: 5 }));
+    }
+
+    function printWMS() { document.body.className = 'print-wms'; window.print(); document.body.className = ''; }
+    
+    function printPOS() {
+        if(posInvoice.length === 0) return alert("الفاتورة فارغة، يرجى إضافة أصناف أولاً!");
+        
+        document.body.className = 'print-pos'; 
+        window.print(); 
+        document.body.className = '';
+    }
+
+    function printLabels() { document.body.className = 'print-labels'; window.print(); document.body.className = ''; }
+
+    function beep() {
+        const ctx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = ctx.createOscillator(); const g = ctx.createGain();
+        osc.frequency.value = 1200; osc.connect(g); g.connect(ctx.destination);
+        osc.start(); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.1); osc.stop(ctx.currentTime + 0.1);
+    }
+
+    window.onload = init;
+</script>
+</body>
+</html>
